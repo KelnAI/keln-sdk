@@ -129,10 +129,11 @@ jobs:
           # publish.
           NODE_AUTH_TOKEN: ${{ secrets.NPM_FIRST_PUBLISH_TOKEN }}
         run: |
+          # The path starts with ./ because npm takes a bare folder/file for a GitHub repository.
           case "$RELEASE_TAG" in
-            sdk-typescript-v*) version=${RELEASE_TAG#sdk-typescript-v}; tgz=dist/keln.ai-sdk-$version.tgz ;;
+            sdk-typescript-v*) version=${RELEASE_TAG#sdk-typescript-v}; tgz=./dist/keln.ai-sdk-$version.tgz ;;
             mcp-v*)
-              version=${RELEASE_TAG#mcp-v}; tgz=dist/keln.ai-mcp-$version.tgz
+              version=${RELEASE_TAG#mcp-v}; tgz=./dist/keln.ai-mcp-$version.tgz
               # The server depends on the published SDK: the range it names must already resolve on npm.
               range=$(tar -xOzf "$tgz" package/package.json | node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).dependencies["@keln.ai/sdk"]')
               npm view "@keln.ai/sdk@$range" version > /dev/null || { echo "@keln.ai/sdk $range is not on npm: publish the SDK first"; exit 1; }
