@@ -1,0 +1,55 @@
+{
+  "name": "@keln.ai/mcp",
+  "version": "0.1.0",
+  "description": "The Keln MCP server: Keln sandboxes and web search as tools for Claude Code, Cursor and other MCP clients",
+  "type": "module",
+  "license": "Apache-2.0",
+  "author": "Keln <support@keln.ai>",
+  "homepage": "https://docs.keln.ai",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/KelnAI/keln-sdk.git",
+    "directory": "mcp"
+  },
+  "bin": {
+    "keln-mcp": "./dist/bin.js"
+  },
+  "files": [
+    "dist/bin.js",
+    "dist/bin.js.map",
+    "dist/server.js",
+    "dist/server.js.map",
+    "src/bin.ts",
+    "src/server.ts",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "keln",
+    "sandbox",
+    "mcp"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepack": "npm run build",
+    "typecheck": "tsc --noEmit",
+    "pretest": "npm run build",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@keln.ai/sdk": "file:../sdk/typescript",
+    "@modelcontextprotocol/node": "2.1.2",
+    "@modelcontextprotocol/server": "2.4.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "2.4.0",
+    "@types/node": "22.19.19",
+    "typescript": "6.0.3",
+    "vitest": "4.1.12"
+  }
+}

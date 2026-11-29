@@ -1,0 +1,147 @@
+# Publishes one package from a release tag, and runs on nothing else: no branch push, no schedule, no button. A pushed
+# tag runs the checks, and each publish job then waits in the `release` environment for approval.
+#
+# Tags: sdk-python-v<version> (keln-sdk on PyPI), sdk-typescript-v<version> (@keln.ai/sdk on npm), mcp-v<version>
+# (@keln.ai/mcp on npm). The tag must match the package's version and the first entry of its CHANGELOG.md
+# (release/check.sh --release refuses otherwise).
+#
+# No long-lived token is stored: npm and PyPI trust this workflow through its OIDC identity (trusted publishing),
+# configured on each registry for this repository, this file (sdk-release.yml) and the environment `release`, and npm
+# adds provenance to what it publishes. What is published is exactly what the checks built and tested: one build,
+# uploaded, downloaded by the publish job.
+#
+# Actions are pinned to commit SHAs: these jobs publish the packages.
+name: sdk-release
+
+on:
+  push:
+    tags:
+      - "sdk-python-v*"
+      - "sdk-typescript-v*"
+      - "mcp-v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sdk-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  check-python:
+    if: startsWith(github.ref_name, 'sdk-python-v')
+    name: check (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: true
+      matrix:
+        python: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: ${{ matrix.python }}
+      - run: release/check.sh python --release --out "$RUNNER_TEMP/dist"
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+      - if: matrix.python == '3.13'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: ${{ runner.temp }}/dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  check-node:
+    if: startsWith(github.ref_name, 'sdk-typescript-v') || startsWith(github.ref_name, 'mcp-v')
+    name: check (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: true
+      matrix:
+        node: ["22", "24"]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: ${{ matrix.node }}
+      - run: |
+          pkg=typescript
+          case "$RELEASE_TAG" in mcp-v*) pkg=mcp ;; esac
+          release/check.sh "$pkg" --release --out "$RUNNER_TEMP/dist"
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+      - if: matrix.node == '24'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: ${{ runner.temp }}/dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish-pypi:
+    needs: check-python
+    name: publish keln-sdk to PyPI
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: release
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+      - run: ls -l dist && rm -f dist/*.tgz
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          packages-dir: dist/
+
+  publish-npm:
+    needs: check-node
+    name: publish to npm
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: release
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: "24"
+          registry-url: "https://registry.npmjs.org"
+      # Trusted publishing needs npm 11.5.1 or later (docs.npmjs.com/trusted-publishers).
+      - run: npm install -g npm@11.12.1 && npm --version
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+      - name: npm publish
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+          # Empty in a normal release. A token is set only for a package's first version and removed after that
+          # publish.
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_FIRST_PUBLISH_TOKEN }}
+        run: |
+          case "$RELEASE_TAG" in
+            sdk-typescript-v*) version=${RELEASE_TAG#sdk-typescript-v}; tgz=dist/keln.ai-sdk-$version.tgz ;;
+            mcp-v*)
+              version=${RELEASE_TAG#mcp-v}; tgz=dist/keln.ai-mcp-$version.tgz
+              # The server depends on the published SDK: the range it names must already resolve on npm.
+              range=$(tar -xOzf "$tgz" package/package.json | node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).dependencies["@keln.ai/sdk"]')
+              npm view "@keln.ai/sdk@$range" version > /dev/null || { echo "@keln.ai/sdk $range is not on npm: publish the SDK first"; exit 1; }
+              ;;
+            *) echo "not an npm tag: $RELEASE_TAG"; exit 1 ;;
+          esac
+          test -f "$tgz"
+          # A pre-release (1.2.0-rc.1) goes to the `next` tag, so `npm install` keeps getting the last release.
+          dist_tag=latest
+          case "$version" in *-*) dist_tag=next ;; esac
+          # --provenance: every publish carries provenance, with or without a token.
+          npm publish "$tgz" --access public --tag "$dist_tag" --provenance

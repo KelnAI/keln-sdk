@@ -1,0 +1,6 @@
+Keln SDK for Python
+Copyright 2026 Keln, Inc.
+
+This product includes software adapted from openai-python (https://github.com/openai/openai-python),
+Copyright 2026 OpenAI, licensed under the Apache License, Version 2.0. Each file with adapted code says so
+in its first line.

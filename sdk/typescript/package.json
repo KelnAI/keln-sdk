@@ -1,0 +1,59 @@
+{
+  "name": "@keln.ai/sdk",
+  "version": "0.1.0",
+  "description": "The Keln SDK for TypeScript: inference, web search and isolated Linux sandboxes",
+  "type": "module",
+  "license": "Apache-2.0",
+  "author": "Keln <support@keln.ai>",
+  "homepage": "https://docs.keln.ai",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/KelnAI/keln-sdk.git",
+    "directory": "sdk/typescript"
+  },
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    "./package.json": "./package.json",
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist/**/*",
+    "src",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "keywords": [
+    "keln",
+    "inference",
+    "llm",
+    "web-search",
+    "sandbox",
+    "code-execution"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepack": "npm run build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@types/ws": "^8.18.2",
+    "ws": "^8.21.0"
+  },
+  "devDependencies": {
+    "@types/node": "22.19.19",
+    "typescript": "6.0.3",
+    "vitest": "4.1.12"
+  }
+}

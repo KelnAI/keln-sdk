@@ -1,0 +1,64 @@
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[project]
+name = "keln-sdk"
+dynamic = ["version"]
+description = "The Keln SDK for Python: inference, web search and isolated Linux sandboxes, sync and async"
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+authors = [{ name = "Keln", email = "support@keln.ai" }]
+requires-python = ">=3.11"
+dependencies = [
+    "httpx2>=2.12,<3",
+    "websockets>=16.1,<18",
+]
+keywords = ["keln", "inference", "llm", "web-search", "sandbox", "agents", "code-execution"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Typing :: Typed",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=8", "pytest-asyncio>=0.24", "pytest-timeout>=2", "pyyaml>=6"]
+
+[project.urls]
+Homepage = "https://keln.ai"
+Documentation = "https://docs.keln.ai"
+Repository = "https://github.com/KelnAI/keln-sdk"
+
+[tool.hatch.version]
+path = "src/keln/_version.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/keln"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "README.md", "CHANGELOG.md", "LICENSE", "NOTICE", "pyproject.toml"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+timeout = 60
+markers = ["live: talks to a real Keln Sandbox API (needs KELN_SANDBOX_URL and KELN_API_KEY)"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+extend-exclude = ["src/keln/_sync", "tests/test_sync_*.py", "tests/live_sync.py"]  # generated
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "N", "W", "B", "UP"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["keln"]
+known-local-folder = ["fake_keln"]

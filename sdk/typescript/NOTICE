@@ -1,0 +1,6 @@
+Keln SDK for TypeScript
+Copyright 2026 Keln, Inc.
+
+This product includes software adapted from openai-node (https://github.com/openai/openai-node),
+Copyright 2026 OpenAI, licensed under the Apache License, Version 2.0. Each file with adapted code says so
+in its first line.
